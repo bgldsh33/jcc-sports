@@ -58,7 +58,7 @@ h1{font:700 26px/1.05 'Barlow Condensed',sans-serif;margin:0;letter-spacing:.2px
   <div class="strip" id="sports"></div>
   <div class="row2">
     <input id="q" type="search" placeholder="Search a team" autocomplete="off">
-    <label class="tog"><input type="checkbox" id="only" checked> On JCC TV</label>
+    <label class="tog"><input type="checkbox" id="only" checked> Main games</label>
   </div>
 </header>
 
@@ -117,8 +117,8 @@ const TZ='America/Chicago';
 // network key -> [default channel, label, guessed?]
 const BASE={
  ABC:['11.1','ABC'],FOX:['12.1','FOX'],NBC:['12.6','NBC'],CBS:['10.6','CBS',1],CW:['13.1','CW'],PBS:['13.6','PBS'],
- ION:['23.1','ION'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
- FDSNWI:['28.1','FanDuel SN WI',1],FDSNWIX:['28.2','FanDuel SN WI Extra',1],LHN:['28.3','Longhorn'],
+ ION:['23.1','ION'],MY24:['23.3','MY TV (Bucks)'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
+ LHN:['28.3','Longhorn'],
  USA:['30.2','USA'],TNT:['31.1','TNT'],TBS:['31.2','TBS'],TRUTV:['33.3','truTV'],
  ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],NBCSN:['48.2','NBCSN'],SECN:['48.3','SEC Network'],
  FS1:['49.1','FS1'],FS2:['49.2','FS2'],MOTORTREND:['49.3','MotorTrend'],PAC12:['63.3','Pac-12'],BYUTV:['64.1','BYUtv'],
@@ -161,8 +161,8 @@ $('#only').checked=only;
 
 function keyFor(raw){
   const u=String(raw||'').toUpperCase();
-  if(/FANDUEL|FDSN|FDS|BALLY/.test(u)&&/\bWI\b|WIS/.test(u))return /EXTRA|PLUS|\+/.test(u)?'FDSNWIX':'FDSNWI';
   const n=u.replace(/[^A-Z0-9+]/g,'');
+  if(/^(MYMI|MY24|WCGV|MYTV|MYNETWORKTV|MYNETWORK)/.test(n))return 'MY24';
   if(BASE[n])return n;
   const a=ALIAS[n.replace(/\+/g,'')];if(a&&BASE[a])return a;
   return null;
@@ -226,14 +226,17 @@ function card(g,all){
 }
 function render(){
   const data=cache[day];if(!data)return;
-  let gs=data.games.filter(g=>(sport==='all'||g.lg.s===sport)&&(!only||g.on.length||g.fav)&&(!q||g.search.includes(q)));
+  const big=g=>g.on.length||g.fav||g.lg.n==='NFL'||g.nets.some(n=>!n.local&&n.stream&&!/ESPN\+|ESPNPLUS/.test(n.name.toUpperCase().replace(/\s/g,'')));
+  let gs=data.games.filter(g=>(sport==='all'||g.lg.s===sport)&&(!only||big(g))&&(!q||g.search.includes(q)));
   const ord=(a,b)=>(b.fav-a.fav)||(a.date-b.date)||(b.on.length?1:0)-(a.on.length?1:0);
   const live=gs.filter(g=>g.state==='in').sort(ord),pre=gs.filter(g=>g.state==='pre').sort(ord),post=gs.filter(g=>g.state==='post').sort(ord);
   const all=data.games;let h='';
   if(live.length)h+=`<h2><span class="dot"></span>Live now</h2>`+live.map(g=>card(g,all)).join('');
   if(pre.length)h+=`<h2>${day===ymd(new Date())?'Coming up':'Schedule'}</h2>`+pre.map(g=>card(g,all)).join('');
-  if(post.length)h+=`<details class="fin"${!live.length&&!pre.length?' open':''}><summary>Finished (${post.length})</summary>${post.map(g=>card(g,all)).join('')}</details>`;
-  if(!h)h=data.done<LEAGUES.length?'<p class="empty">Loading…</p>':`<p class="empty">No games${only?' on JCC TV':''}${q?' matching that search':''} for this day.${only?' Try turning off "On JCC TV".':''}</p>`;
+  const postFav=post.filter(g=>g.fav),postRest=post.filter(g=>!g.fav);
+  if(postFav.length)h+=`<h2>Final</h2>`+postFav.map(g=>card(g,all)).join('');
+  if(postRest.length)h+=`<details class="fin"${!live.length&&!pre.length&&!postFav.length?' open':''}><summary>Finished (${postRest.length})</summary>${postRest.map(g=>card(g,all)).join('')}</details>`;
+  if(!h)h=data.done<LEAGUES.length?'<p class="empty">Loading…</p>':`<p class="empty">No main games${q?' matching that search':''} for this day.${only?' Try turning off "Main games".':''}</p>`;
   if(data.done===LEAGUES.length&&data.fails===LEAGUES.length)h+=`<div class="err">Couldn't reach ESPN's schedule feed. Check the Wi-Fi and tap refresh.</div>`;
   $('#list').innerHTML=h;
   $('#upd').textContent=data.at?'Updated '+tfmt.format(data.at):'';
