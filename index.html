@@ -120,7 +120,7 @@ const BASE={
  ION:['23.1','ION'],MY24:['23.3','MY TV (Bucks)'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
  LHN:['28.3','Longhorn'],
  USA:['30.2','USA'],TNT:['31.1','TNT'],TBS:['31.2','TBS'],TRUTV:['33.3','truTV'],
- ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],NBCSN:['48.2','NBCSN'],SECN:['48.3','SEC Network'],
+ ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],PRIME:['48.2','Prime Video'],NBCSN:['48.2','NBCSN'],SECN:['48.3','SEC Network'],
  FS1:['49.1','FS1'],FS2:['49.2','FS2'],MOTORTREND:['49.3','MotorTrend'],PAC12:['63.3','Pac-12'],BYUTV:['64.1','BYUtv'],
  BTN:['66.1','Big Ten'],ACCN:['66.2','ACC Network'],BEIN:['69.2','beIN'],CBSSN:['70.1','CBS Sports Net'],
  ESPNDEP:['73.2','ESPN Deportes'],ESPNEWS:['74.1','ESPNews'],ESPNU:['74.2','ESPNU'],FOXDEP:['74.3','Fox Deportes'],
@@ -163,6 +163,7 @@ function keyFor(raw){
   const u=String(raw||'').toUpperCase();
   const n=u.replace(/[^A-Z0-9+]/g,'');
   if(/^(MYMI|MY24|WCGV|MYTV|MYNETWORKTV|MYNETWORK)/.test(n))return 'MY24';
+  if(/^(PRIMEVIDEO|PRIME|AMAZON|AMAZONPRIME|AMZN)/.test(n))return 'PRIME';
   if(BASE[n])return n;
   const a=ALIAS[n.replace(/\+/g,'')];if(a&&BASE[a])return a;
   return null;
