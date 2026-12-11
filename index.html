@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JCC Sports</title>
+<meta name="description" content="Live list of today's games and the JCC TV channel each one is on.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JCC Sports">
+<meta name="theme-color" content="#10151c">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quick, glanceable, like a sports bar's whiteboard of "what's on where"
+   IDEA: a cable channel guide crossed with a scoreboard
+   PICTURE: the list itself; each row leads with a big channel number
+   COLOUR+TYPE: dark slate, white numbers, red live dot, gold for home teams; Barlow Condensed + Inter
+   LAYOUT: sticky day strip and filters, then Live / Coming up / Finished */
+:root{--bg:#10151c;--card:#19212b;--line:#263140;--ink:#eef2f6;--dim:#8d9aab;--live:#ff4136;--fav:#f5c518;--chan:#fff;--off:#5b6778;--acc:#2f8cff}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+h1{font:700 26px/1.05 'Barlow Condensed',sans-serif;margin:0;letter-spacing:.2px;flex:1}
+#upd{color:var(--dim);font-size:12px;white-space:nowrap}
+.icon{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.icon svg{width:20px;height:20px}
+.spin svg{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding-bottom:2px}
+.strip::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.night::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--fav);margin-left:6px;vertical-align:middle}
+.row2{display:flex;gap:8px;margin-top:8px;align-items:center}
+#q{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:16px;min-height:40px}
+.tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);white-space:nowrap;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+</style>
+<header>
+  <div class="top">
+    <h1>What's on at the JCC</h1>
+    <span id="upd"></span>
+    <button class="icon" id="ref" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+  </div>
+  <div class="strip" id="days"></div>
+  <div class="strip" id="sports"></div>
+  <div class="row2">
+    <input id="q" type="search" placeholder="Search a team" autocomplete="off">
+    <label class="tog"><input type="checkbox" id="only" checked> On JCC TV</label>
+  </div>
+</header>
+
+<style>
+main{padding:6px 12px 40px;max-width:760px;margin:0 auto}
+h2{font:700 15px/1 Inter,sans-serif;color:var(--dim);margin:18px 4px 8px;display:flex;align-items:center;gap:8px}
+h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pl 1.6s infinite}
+@keyframes pl{50%{opacity:.35}}
+.g{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 10px;margin-bottom:8px;align-items:center}
+.g.fav{border-color:var(--fav);box-shadow:inset 3px 0 0 var(--fav)}
+.ch{text-align:center;border-right:1px solid var(--line);padding-right:10px}
+.ch b{display:block;font:700 30px/1 'Barlow Condensed',sans-serif;color:var(--chan)}
+.ch b.guess::after{content:"?";font-size:16px;color:var(--fav);vertical-align:top;margin-left:1px}
+.ch span{display:block;font-size:11px;font-weight:600;color:var(--dim);margin-top:3px;line-height:1.15;overflow-wrap:anywhere}
+.ch.no b{font-size:15px;color:var(--off);line-height:1.1}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim);margin-bottom:4px}
+.meta .st{white-space:nowrap;font-weight:600}
+.meta .st.in{color:var(--live)}
+.tm{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px;font-weight:500;line-height:1.5}
+.tm img{width:22px;height:22px;object-fit:contain}
+.tm .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .rk{color:var(--dim);font-size:12px;margin-right:4px}
+.tm .sc{font:700 18px/1 'Barlow Condensed',sans-serif;min-width:24px;text-align:right}
+.tm.win{font-weight:700}
+.ev{font-size:15px;font-weight:600}
+.note{font-size:12px;color:var(--dim);margin-top:4px}
+.note.warn{color:var(--fav)}
+.also{font-size:12px;color:var(--dim);margin-top:4px}
+.empty{color:var(--dim);text-align:center;padding:40px 10px}
+details.fin>summary{cursor:pointer;list-style:none;color:var(--dim);font-weight:700;font-size:15px;margin:18px 4px 8px}
+details.fin>summary::-webkit-details-marker{display:none}
+details.fin>summary::after{content:" ▸"}details.fin[open]>summary::after{content:" ▾"}
+.err{background:#3a1d1d;border:1px solid #6b2b2b;color:#ffd5d5;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
+</style>
+<main id="list"><p class="empty">Loading today's games…</p></main>
+
+<style>
+#chans{max-width:760px;margin:0 auto;padding:0 12px 40px}
+#chans summary{cursor:pointer;color:var(--dim);font-weight:600;padding:10px 4px;min-height:44px}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px 10px;align-items:center;font-size:14px}
+.cgrid input{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:16px;width:100%;text-align:center}
+.cgrid .g2{color:var(--fav);font-size:12px}
+.small{color:var(--dim);font-size:12px;margin:6px 4px 12px}
+.btn2{margin-top:12px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:40px}
+</style>
+<details id="chans">
+  <summary>JCC channel numbers (tap to fix any)</summary>
+  <p class="small">Numbers come from the printed JCC guide. Ones marked "?" aren't on the guide, so they're best guesses. Fix any number here and it's saved on this phone.</p>
+  <div class="cgrid" id="cgrid"></div>
+  <button class="btn2" id="reset">Reset to guide numbers</button>
+</details>
+
+<script>
+{
+const TZ='America/Chicago';
+// network key -> [default channel, label, guessed?]
+const BASE={
+ ABC:['11.1','ABC'],FOX:['12.1','FOX'],NBC:['12.6','NBC'],CBS:['10.6','CBS',1],CW:['13.1','CW'],PBS:['13.6','PBS'],
+ ION:['23.1','ION'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
+ FDSNWI:['28.1','FanDuel SN WI',1],FDSNWIX:['28.2','FanDuel SN WI Extra',1],LHN:['28.3','Longhorn'],
+ USA:['30.2','USA'],TNT:['31.1','TNT'],TBS:['31.2','TBS'],TRUTV:['33.3','truTV'],
+ ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],NBCSN:['48.2','NBCSN'],SECN:['48.3','SEC Network'],
+ FS1:['49.1','FS1'],FS2:['49.2','FS2'],MOTORTREND:['49.3','MotorTrend'],PAC12:['63.3','Pac-12'],BYUTV:['64.1','BYUtv'],
+ BTN:['66.1','Big Ten'],ACCN:['66.2','ACC Network'],BEIN:['69.2','beIN'],CBSSN:['70.1','CBS Sports Net'],
+ ESPNDEP:['73.2','ESPN Deportes'],ESPNEWS:['74.1','ESPNews'],ESPNU:['74.2','ESPNU'],FOXDEP:['74.3','Fox Deportes'],
+ GOLF:['76.2','Golf Channel'],MLBN:['76.3','MLB Network'],NBATV:['77.2','NBA TV'],NFLN:['77.3','NFL Network'],
+ REDZONE:['78.1','NFL RedZone'],NHLN:['78.2','NHL Network']
+};
+const ALIAS={USANETWORK:'USA',USANET:'USA',SECNETWORK:'SECN',SEC:'SECN',ACCNETWORK:'ACCN',ACC:'ACCN',BIGTENNETWORK:'BTN',BIGTEN:'BTN',B1G:'BTN',
+ CBSSPORTSNETWORK:'CBSSN',CBSSPORTSNET:'CBSSN',CBSSPORTS:'CBSSN',FOXSPORTS1:'FS1',FOXSPORTS2:'FS2',NFLNETWORK:'NFLN',NFLNET:'NFLN',
+ NFLREDZONE:'REDZONE',NHLNETWORK:'NHLN',NHLNET:'NHLN',MLBNETWORK:'MLBN',MLBNET:'MLBN',GOLFCHANNEL:'GOLF',BEINSPORTS:'BEIN',
+ ESPNDEPORTES:'ESPNDEP',FOXDEPORTES:'FOXDEP',LONGHORNNETWORK:'LHN',PAC12NETWORK:'PAC12',TRUTVNETWORK:'TRUTV',UNIVERSO:'UNIVERSO'};
+const STREAM=/PRIME|AMAZON|PEACOCK|ESPN\+|ESPNPLUS|NETFLIX|APPLE|PARAMOUNT|^MAX$|HBO|DISNEY|HULU|YOUTUBE|LEAGUEPASS|NFL\+|NFLPLUS|FUBO|DAZN|VICTORY|STREAM|APP$|\.COM/;
+const LEAGUES=[
+ {p:'football/nfl',n:'NFL',s:'fb'},{p:'football/college-football',n:'College FB',s:'fb',q:'&groups=80'},
+ {p:'basketball/nba',n:'NBA',s:'nba'},{p:'basketball/mens-college-basketball',n:'Men’s CBB',s:'cbb',q:'&groups=50&limit=500'},
+ {p:'basketball/womens-college-basketball',n:'Women’s CBB',s:'cbb',q:'&groups=50&limit=500'},
+ {p:'hockey/nhl',n:'NHL',s:'nhl'},{p:'baseball/mlb',n:'MLB',s:'more'},{p:'basketball/wnba',n:'WNBA',s:'more'},
+ {p:'soccer/eng.1',n:'Premier League',s:'soc'},{p:'soccer/uefa.champions',n:'Champions League',s:'soc'},
+ {p:'soccer/usa.1',n:'MLS',s:'soc'},{p:'soccer/esp.1',n:'La Liga',s:'soc'},{p:'soccer/fifa.world',n:'World Cup',s:'soc'},
+ {p:'mma/ufc',n:'UFC',s:'more'},{p:'golf/pga',n:'PGA Tour',s:'more'},{p:'racing/f1',n:'F1',s:'more'}
+];
+const SPORTS=[['all','All'],['fb','Football'],['nba','NBA'],['cbb','College hoops'],['nhl','NHL'],['soc','Soccer'],['more','More']];
+const FAVS=['Green Bay Packers','Milwaukee Bucks','Wisconsin Badgers','Marquette Golden Eagles','Milwaukee Brewers','Milwaukee Panthers'];
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let over=store.get('jcc-ch',{});
+const chanOf=k=>{const b=BASE[k];if(!b)return null;const o=over[k];return {num:(o||b[0]).trim(),label:b[1],guess:!o&&!!b[2]}};
+
+const ymd=d=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+p.month+p.day};
+const tfmt=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const wd=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short'});
+const md=new Intl.DateTimeFormat('en-US',{timeZone:TZ,month:'numeric',day:'numeric'});
+
+let day=ymd(new Date()),sport=store.get('jcc-sport','all'),only=store.get('jcc-only',true),q='';
+const cache={};let busy=false;
+$('#only').checked=only;
+
+function keyFor(raw){
+  const u=String(raw||'').toUpperCase();
+  if(/FANDUEL|FDSN|FDS|BALLY/.test(u)&&/\bWI\b|WIS/.test(u))return /EXTRA|PLUS|\+/.test(u)?'FDSNWIX':'FDSNWI';
+  const n=u.replace(/[^A-Z0-9+]/g,'');
+  if(BASE[n])return n;
+  const a=ALIAS[n.replace(/\+/g,'')];if(a&&BASE[a])return a;
+  return null;
+}
+function parse(ev,lg){
+  const c=(ev.competitions||[])[0]||{};
+  const st=(ev.status||c.status||{}).type||{};
+  const comps=(c.competitors||[]);
+  const two=comps.length===2;
+  const teams=two?[...comps].sort((a,b)=>a.homeAway==='away'?-1:1).map(t=>({
+    nm:(t.team||t.athlete||{}).shortDisplayName||(t.team||t.athlete||{}).displayName||'',
+    full:(t.team||{}).displayName||(t.athlete||{}).displayName||'',
+    logo:(t.team||{}).logo||'',sc:t.score!=null?(typeof t.score==='object'?t.score.displayValue:t.score):'',
+    rk:t.curatedRank&&t.curatedRank.current<=25?t.curatedRank.current:'',win:!!t.winner})):[];
+  const nets=[],seen=new Set();
+  const add=(name,local,stream)=>{if(!name)return;const k=keyFor(name);const id=k||name.toUpperCase();if(seen.has(id))return;seen.add(id);nets.push({name,k,local,stream:stream||(!k&&STREAM.test(name.toUpperCase().replace(/\s/g,'')))})};
+  (c.geoBroadcasts||[]).forEach(g=>add((g.media||{}).shortName,((g.market||{}).type||'National')!=='National',((g.type||{}).shortName||'')==='Streaming'));
+  (c.broadcasts||[]).forEach(b=>(b.names||[]).forEach(n=>add(n,(b.market||'national')!=='national',false)));
+  if(c.broadcast)add(c.broadcast,false,false);
+  const on=nets.filter(n=>n.k).sort((a,b)=>a.local-b.local);
+  const names=teams.map(t=>t.full).join(' ');
+  return {id:ev.id,lg,date:new Date(ev.date),state:st.state||'pre',detail:st.shortDetail||st.detail||'',
+    teams,title:ev.shortName||ev.name||'',name:ev.name||'',nets,on,fav:FAVS.some(f=>names.includes(f)),search:(names+' '+(ev.name||'')+' '+lg.n).toLowerCase()};
+}
+async function loadDay(d,force){
+  if(cache[d]&&!force)return cache[d];
+  const out={games:[],fails:0,done:0,at:null};cache[d]=out;
+  await Promise.all(LEAGUES.map(async lg=>{
+    try{
+      const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.p}/scoreboard?dates=${d}${lg.q||''}`,{cache:'no-store'});
+      if(!r.ok)throw 0;const j=await r.json();
+      out.games=out.games.filter(g=>g.lg!==lg).concat((j.events||[]).map(e=>parse(e,lg)).filter(g=>ymd(g.date)===d||g.state==='in'));
+    }catch(e){out.fails++}
+    out.done++;if(d===day)render();
+  }));
+  out.at=new Date();return out;
+}
+function regionalNote(g,all){
+  if(g.lg.n!=='NFL'||!g.on[0]||!['CBS','FOX'].includes(g.on[0].k)||g.fav)return '';
+  const same=all.filter(x=>x.lg.n==='NFL'&&x.on[0]&&x.on[0].k===g.on[0].k&&+x.date===+g.date);
+  return same.length>1?'Regional game. Milwaukee only shows one of these.':'';
+}
+function card(g,all){
+  const p=g.on[0];let ch;
+  if(p){const c=chanOf(p.k);ch=`<div class="ch"><b class="${c.guess?'guess':''}">${esc(c.num)}</b><span>${esc(c.label)}</span></div>`}
+  else ch=`<div class="ch no"><b>Not on<br>JCC TV</b></div>`;
+  const stCls=g.state==='in'?'st in':'st';
+  const when=g.state==='pre'?tfmt.format(g.date):g.detail;
+  let body;
+  if(g.teams.length===2)body=g.teams.map(t=>`<div class="tm${t.win?' win':''}">${t.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy">`:'<i></i>'}<span class="nm">${t.rk?`<span class="rk">${esc(t.rk)}</span>`:''}${esc(t.nm)}</span><span class="sc">${g.state==='pre'?'':esc(t.sc)}</span></div>`).join('');
+  else body=`<div class="ev">${esc(g.name)}</div>`;
+  const extra=g.on.slice(1).map(n=>{const c=chanOf(n.k);return `${c.num} ${c.label}`});
+  const offs=g.nets.filter(n=>!n.k).map(n=>n.name);
+  let notes='';
+  if(extra.length)notes+=`<div class="also">Also on ${esc(extra.join(', '))}</div>`;
+  if(!p&&offs.length)notes+=`<div class="also">${esc(offs.join(', '))}</div>`;
+  if(!p&&!offs.length)notes+=`<div class="also">No TV listed</div>`;
+  const rn=regionalNote(g,all);if(rn)notes+=`<div class="note warn">${esc(rn)}</div>`;
+  if(p&&chanOf(p.k).guess)notes+=`<div class="note warn">Channel not on the printed guide. Fix it below if it's wrong.</div>`;
+  return `<div class="g${g.fav?' fav':''}">${ch}<div><div class="meta"><span>${g.fav?'★ ':''}${esc(g.lg.n)}</span><span class="${stCls}">${esc(when)}</span></div>${body}${notes}</div></div>`;
+}
+function render(){
+  const data=cache[day];if(!data)return;
+  let gs=data.games.filter(g=>(sport==='all'||g.lg.s===sport)&&(!only||g.on.length||g.fav)&&(!q||g.search.includes(q)));
+  const ord=(a,b)=>(b.fav-a.fav)||(a.date-b.date)||(b.on.length?1:0)-(a.on.length?1:0);
+  const live=gs.filter(g=>g.state==='in').sort(ord),pre=gs.filter(g=>g.state==='pre').sort(ord),post=gs.filter(g=>g.state==='post').sort(ord);
+  const all=data.games;let h='';
+  if(live.length)h+=`<h2><span class="dot"></span>Live now</h2>`+live.map(g=>card(g,all)).join('');
+  if(pre.length)h+=`<h2>${day===ymd(new Date())?'Coming up':'Schedule'}</h2>`+pre.map(g=>card(g,all)).join('');
+  if(post.length)h+=`<details class="fin"${!live.length&&!pre.length?' open':''}><summary>Finished (${post.length})</summary>${post.map(g=>card(g,all)).join('')}</details>`;
+  if(!h)h=data.done<LEAGUES.length?'<p class="empty">Loading…</p>':`<p class="empty">No games${only?' on JCC TV':''}${q?' matching that search':''} for this day.${only?' Try turning off "On JCC TV".':''}</p>`;
+  if(data.done===LEAGUES.length&&data.fails===LEAGUES.length)h+=`<div class="err">Couldn't reach ESPN's schedule feed. Check the Wi-Fi and tap refresh.</div>`;
+  $('#list').innerHTML=h;
+  $('#upd').textContent=data.at?'Updated '+tfmt.format(data.at):'';
+}
+function drawDays(){
+  const now=new Date();let h='';
+  for(let i=0;i<7;i++){const d=new Date(now.getTime()+i*864e5);const k=ymd(d);const w=wd.format(d);
+    const lab=i===0?'Today':i===1?'Tomorrow':`${w} ${md.format(d)}`;
+    h+=`<button class="chip${w==='Thu'||w==='Sat'?' night':''}" data-d="${k}" aria-pressed="${k===day}">${lab}</button>`}
+  $('#days').innerHTML=h;
+}
+function drawSports(){$('#sports').innerHTML=SPORTS.map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${k===sport}">${l}</button>`).join('')}
+function drawChans(){
+  $('#cgrid').innerHTML=Object.entries(BASE).map(([k,b])=>`<label for="c-${k}">${esc(b[1])}${b[2]?' <span class="g2">(not on guide)</span>':''}</label><input id="c-${k}" data-k="${k}" inputmode="decimal" value="${esc(over[k]||b[0])}">`).join('');
+}
+async function refresh(force){
+  if(busy)return;busy=true;$('#ref').classList.add('spin');
+  try{await loadDay(day,force)}finally{busy=false;$('#ref').classList.remove('spin');render()}
+}
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;drawDays();render();refresh(false)});
+$('#sports').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sport=b.dataset.s;store.set('jcc-sport',sport);drawSports();render()});
+$('#only').addEventListener('change',e=>{only=e.target.checked;store.set('jcc-only',only);render()});
+$('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+$('#ref').addEventListener('click',()=>refresh(true));
+$('#cgrid').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.value.trim();if(!v||v===BASE[k][0])delete over[k];else over[k]=v;store.set('jcc-ch',over);render()});
+$('#reset').addEventListener('click',()=>{over={};store.set('jcc-ch',over);drawChans();render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=ymd(new Date());if(day<t)day=t;drawDays();refresh(true)}});
+setInterval(()=>{if(!document.hidden&&day===ymd(new Date()))refresh(true)},60000);
+drawDays();drawSports();drawChans();refresh(true);
+}
+</script>
+</body>
+</html>
