@@ -69,7 +69,7 @@ h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:
 @keyframes pl{50%{opacity:.35}}
 .g{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 10px;margin-bottom:8px;align-items:center}
 .g.fav{border-color:var(--fav);box-shadow:inset 3px 0 0 var(--fav)}
-.ch{text-align:center;border-right:1px solid var(--line);padding-right:10px}
+.ch{text-align:center;border:0;border-right:1px solid var(--line);background:none;padding:4px 10px 4px 0;cursor:pointer;width:100%;min-height:44px}
 .ch b{display:block;font:700 30px/1 'Barlow Condensed',sans-serif;color:var(--chan)}
 .ch b.guess::after{content:"?";font-size:16px;color:var(--fav);vertical-align:top;margin-left:1px}
 .ch span{display:block;font-size:11px;font-weight:600;color:var(--dim);margin-top:3px;line-height:1.15;overflow-wrap:anywhere}
@@ -105,8 +105,8 @@ details.fin>summary::after{content:" ▸"}details.fin[open]>summary::after{conte
 .btn2{margin-top:12px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:40px}
 </style>
 <details id="chans">
-  <summary>JCC channel numbers (tap to fix any)</summary>
-  <p class="small">Numbers come from the printed JCC guide. Ones marked "?" aren't on the guide, so they're best guesses. Fix any number here and it's saved on this phone.</p>
+  <summary>JCC channel numbers</summary>
+  <p class="small">Numbers come from the printed JCC guide. Ones marked "?" aren't on the guide, so they're best guesses. Tap a channel number on any game, or fix one here. Your fixes are saved on this phone.</p>
   <div class="cgrid" id="cgrid"></div>
   <button class="btn2" id="reset">Reset to guide numbers</button>
 </details>
@@ -147,8 +147,8 @@ const FAVS=['Green Bay Packers','Milwaukee Bucks','Wisconsin Badgers','Marquette
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let over=store.get('jcc-ch',{});
-const chanOf=k=>{const b=BASE[k];if(!b)return null;const o=over[k];return {num:(o||b[0]).trim(),label:b[1],guess:!o&&!!b[2]}};
+let over=store.get('jcc-ch',{}),custom=store.get('jcc-custom',{});
+const chanOf=k=>{if(k.startsWith('C:')){const c=custom[k.slice(2)]||{};return {num:String(c.num||''),label:c.label||'',guess:false}}const b=BASE[k];if(!b)return null;const o=over[k];return {num:(o||b[0]).trim(),label:b[1],guess:!o&&!!b[2]}};
 
 const ymd=d=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+p.month+p.day};
 const tfmt=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
@@ -162,6 +162,7 @@ $('#only').checked=only;
 function keyFor(raw){
   const u=String(raw||'').toUpperCase();
   const n=u.replace(/[^A-Z0-9+]/g,'');
+  if(custom[n])return 'C:'+n;
   if(/^(MYMI|MY24|WCGV|MYTV|MYNETWORKTV|MYNETWORK)/.test(n))return 'MY24';
   if(/^(PRIMEVIDEO|PRIME|AMAZON|AMAZONPRIME|AMZN)/.test(n))return 'PRIME';
   if(BASE[n])return n;
@@ -183,10 +184,9 @@ function parse(ev,lg){
   (c.geoBroadcasts||[]).forEach(g=>add((g.media||{}).shortName,((g.market||{}).type||'National')!=='National',((g.type||{}).shortName||'')==='Streaming'));
   (c.broadcasts||[]).forEach(b=>(b.names||[]).forEach(n=>add(n,(b.market||'national')!=='national',false)));
   if(c.broadcast)add(c.broadcast,false,false);
-  const on=nets.filter(n=>n.k).sort((a,b)=>a.local-b.local);
   const names=teams.map(t=>t.full).join(' ');
   return {id:ev.id,lg,date:new Date(ev.date),state:st.state||'pre',detail:st.shortDetail||st.detail||'',
-    teams,title:ev.shortName||ev.name||'',name:ev.name||'',nets,on,fav:FAVS.some(f=>names.includes(f)),search:(names+' '+(ev.name||'')+' '+lg.n).toLowerCase()};
+    teams,title:ev.shortName||ev.name||'',name:ev.name||'',nets,on:[],fav:FAVS.some(f=>names.includes(f)),search:(names+' '+(ev.name||'')+' '+lg.n).toLowerCase()};
 }
 async function loadDay(d,force){
   if(cache[d]&&!force)return cache[d];
@@ -208,8 +208,9 @@ function regionalNote(g,all){
 }
 function card(g,all){
   const p=g.on[0];let ch;
-  if(p){const c=chanOf(p.k);ch=`<div class="ch"><b class="${c.guess?'guess':''}">${esc(c.num)}</b><span>${esc(c.label)}</span></div>`}
-  else ch=`<div class="ch no"><b>Not on<br>JCC TV</b></div>`;
+  const fixNet=g.nets.find(n=>!n.local)||g.nets[0];
+  if(p){const c=chanOf(p.k);ch=`<button class="ch" data-k="${esc(p.k)}"><b class="${c.guess?'guess':''}">${esc(c.num)}</b><span>${esc(c.label)}</span></button>`}
+  else ch=fixNet?`<button class="ch no" data-raw="${esc(fixNet.name)}"><b>Not on<br>JCC TV</b><span>tap to set</span></button>`:`<div class="ch no"><b>Not on<br>JCC TV</b></div>`;
   const stCls=g.state==='in'?'st in':'st';
   const when=g.state==='pre'?tfmt.format(g.date):g.detail;
   let body;
@@ -222,11 +223,12 @@ function card(g,all){
   if(!p&&offs.length)notes+=`<div class="also">${esc(offs.join(', '))}</div>`;
   if(!p&&!offs.length)notes+=`<div class="also">No TV listed</div>`;
   const rn=regionalNote(g,all);if(rn)notes+=`<div class="note warn">${esc(rn)}</div>`;
-  if(p&&chanOf(p.k).guess)notes+=`<div class="note warn">Channel not on the printed guide. Fix it below if it's wrong.</div>`;
+  if(p&&chanOf(p.k).guess)notes+=`<div class="note warn">Not on the printed guide. Tap the number to fix it.</div>`;
   return `<div class="g${g.fav?' fav':''}">${ch}<div><div class="meta"><span>${g.fav?'★ ':''}${esc(g.lg.n)}</span><span class="${stCls}">${esc(when)}</span></div>${body}${notes}</div></div>`;
 }
 function render(){
   const data=cache[day];if(!data)return;
+  data.games.forEach(g=>{g.nets.forEach(n=>n.k=keyFor(n.name));g.on=g.nets.filter(n=>n.k).sort((a,b)=>a.local-b.local)});
   const big=g=>g.on.length||g.fav||g.lg.n==='NFL'||g.nets.some(n=>!n.local&&n.stream&&!/ESPN\+|ESPNPLUS/.test(n.name.toUpperCase().replace(/\s/g,'')));
   let gs=data.games.filter(g=>(sport==='all'||g.lg.s===sport)&&(!only||big(g))&&(!q||g.search.includes(q)));
   const ord=(a,b)=>(b.fav-a.fav)||(a.date-b.date)||(b.on.length?1:0)-(a.on.length?1:0);
@@ -262,8 +264,18 @@ $('#sports').addEventListener('click',e=>{const b=e.target.closest('[data-s]');i
 $('#only').addEventListener('change',e=>{only=e.target.checked;store.set('jcc-only',only);render()});
 $('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
 $('#ref').addEventListener('click',()=>refresh(true));
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('.ch[data-k],.ch[data-raw]');if(!b)return;
+  let v;
+  if(b.dataset.raw){const name=b.dataset.raw;v=window.prompt(`Which JCC channel shows ${name}? Type the number.`,'');if(v==null||!v.trim())return;
+    const n=name.toUpperCase().replace(/[^A-Z0-9+]/g,'');custom[n]={num:v.trim(),label:name};store.set('jcc-custom',custom)}
+  else{const k=b.dataset.k,c=chanOf(k);v=window.prompt(`What's the JCC channel for ${c.label}? Clear it to reset.`,c.num);if(v==null)return;v=v.trim();
+    if(k.startsWith('C:')){if(v)custom[k.slice(2)].num=v;else delete custom[k.slice(2)];store.set('jcc-custom',custom)}
+    else{if(!v||v===BASE[k][0])delete over[k];else over[k]=v;store.set('jcc-ch',over);drawChans()}}
+  render();
+});
 $('#cgrid').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.value.trim();if(!v||v===BASE[k][0])delete over[k];else over[k]=v;store.set('jcc-ch',over);render()});
-$('#reset').addEventListener('click',()=>{over={};store.set('jcc-ch',over);drawChans();render()});
+$('#reset').addEventListener('click',()=>{over={};custom={};store.set('jcc-ch',over);store.set('jcc-custom',custom);drawChans();render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=ymd(new Date());if(day<t)day=t;drawDays();refresh(true)}});
 setInterval(()=>{if(!document.hidden&&day===ymd(new Date()))refresh(true)},60000);
 drawDays();drawSports();drawChans();refresh(true);
