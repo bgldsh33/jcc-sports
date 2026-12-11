@@ -106,7 +106,7 @@ details.fin>summary::after{content:" ▸"}details.fin[open]>summary::after{conte
 </style>
 <details id="chans">
   <summary>JCC channel numbers</summary>
-  <p class="small">Numbers come from the printed JCC guide. Ones marked "?" aren't on the guide, so they're best guesses. Tap a channel number on any game, or fix one here. Your fixes are saved on this phone.</p>
+  <p class="small">Numbers come from the JCC's Spectrum guide on the TV. Tap a channel number on any game, or fix one here. Your fixes are saved on this phone.</p>
   <div class="cgrid" id="cgrid"></div>
   <button class="btn2" id="reset">Reset to guide numbers</button>
 </details>
@@ -116,21 +116,22 @@ details.fin>summary::after{content:" ▸"}details.fin[open]>summary::after{conte
 const TZ='America/Chicago';
 // network key -> [default channel, label, guessed?]
 const BASE={
- ABC:['11.1','ABC'],FOX:['12.1','FOX'],NBC:['12.6','NBC'],CBS:['10.6','CBS',1],CW:['13.1','CW'],PBS:['13.6','PBS'],
- ION:['23.1','ION'],MY24:['23.3','MY TV (Bucks)'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
- LHN:['28.3','Longhorn'],
+ ABC:['11.1','ABC'],CBS:['11.6','CBS'],FOX:['12.1','FOX'],NBC:['12.6','NBC'],CW:['13.1','CW'],PBS:['13.6','PBS'],
+ ION:['23.1','ION'],MY24:['23.3','MY24 (Bucks)'],TELEMUNDO:['24.3','Telemundo'],UNIMAS:['25.1','UniMás'],UNIVISION:['25.2','Univision'],
+ WILD:['28.1','Wild Channel'],BREW:['28.3','Brewers'],ROYALS:['28.4','Royals'],
  USA:['30.2','USA'],TNT:['31.1','TNT'],TBS:['31.2','TBS'],TRUTV:['33.3','truTV'],
- ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],PRIME:['48.2','Prime Video'],NBCSN:['48.2','NBCSN'],SECN:['48.3','SEC Network'],
- FS1:['49.1','FS1'],FS2:['49.2','FS2'],MOTORTREND:['49.3','MotorTrend'],PAC12:['63.3','Pac-12'],BYUTV:['64.1','BYUtv'],
+ ESPN:['47.2','ESPN'],ESPN2:['47.3','ESPN2'],PRIME:['48.2','TNF (Prime)'],SECN:['48.3','SEC Network'],
+ FS1:['49.1','FS1'],FS2:['49.2','FS2'],MOTORTREND:['49.3','MotorTrend'],BYUTV:['64.1','BYUtv'],
  BTN:['66.1','Big Ten'],ACCN:['66.2','ACC Network'],BEIN:['69.2','beIN'],CBSSN:['70.1','CBS Sports Net'],
  ESPNDEP:['73.2','ESPN Deportes'],ESPNEWS:['74.1','ESPNews'],ESPNU:['74.2','ESPNU'],FOXDEP:['74.3','Fox Deportes'],
  GOLF:['76.2','Golf Channel'],MLBN:['76.3','MLB Network'],NBATV:['77.2','NBA TV'],NFLN:['77.3','NFL Network'],
- REDZONE:['78.1','NFL RedZone'],NHLN:['78.2','NHL Network']
+ REDZONE:['78.1','NFL RedZone'],NHLN:['78.2','NHL Network'],TENNIS:['81.3','Tennis Channel'],FANDUELTV:['82.1','FanDuel TV'],
+ TUDN:['82.2','TUDN'],WILLOW:['82.3','Willow']
 };
 const ALIAS={USANETWORK:'USA',USANET:'USA',SECNETWORK:'SECN',SEC:'SECN',ACCNETWORK:'ACCN',ACC:'ACCN',BIGTENNETWORK:'BTN',BIGTEN:'BTN',B1G:'BTN',
  CBSSPORTSNETWORK:'CBSSN',CBSSPORTSNET:'CBSSN',CBSSPORTS:'CBSSN',FOXSPORTS1:'FS1',FOXSPORTS2:'FS2',NFLNETWORK:'NFLN',NFLNET:'NFLN',
  NFLREDZONE:'REDZONE',NHLNETWORK:'NHLN',NHLNET:'NHLN',MLBNETWORK:'MLBN',MLBNET:'MLBN',GOLFCHANNEL:'GOLF',BEINSPORTS:'BEIN',
- ESPNDEPORTES:'ESPNDEP',FOXDEPORTES:'FOXDEP',LONGHORNNETWORK:'LHN',PAC12NETWORK:'PAC12',TRUTVNETWORK:'TRUTV',UNIVERSO:'UNIVERSO'};
+ ESPNDEPORTES:'ESPNDEP',FOXDEPORTES:'FOXDEP',TENNISCHANNEL:'TENNIS',TC:'TENNIS',TRUTVNETWORK:'TRUTV',UNIVERSO:'UNIVERSO'};
 const STREAM=/PRIME|AMAZON|PEACOCK|ESPN\+|ESPNPLUS|NETFLIX|APPLE|PARAMOUNT|^MAX$|HBO|DISNEY|HULU|YOUTUBE|LEAGUEPASS|NFL\+|NFLPLUS|FUBO|DAZN|VICTORY|STREAM|APP$|\.COM/;
 const LEAGUES=[
  {p:'football/nfl',n:'NFL',s:'fb'},{p:'football/college-football',n:'College FB',s:'fb',q:'&groups=80'},
@@ -147,6 +148,7 @@ const FAVS=['Green Bay Packers','Milwaukee Bucks','Wisconsin Badgers','Marquette
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+if(store.get('jcc-ver',0)<2){store.set('jcc-ch',{});store.set('jcc-ver',2)}
 let over=store.get('jcc-ch',{}),custom=store.get('jcc-custom',{});
 const chanOf=k=>{if(k.startsWith('C:')){const c=custom[k.slice(2)]||{};return {num:String(c.num||''),label:c.label||'',guess:false}}const b=BASE[k];if(!b)return null;const o=over[k];return {num:(o||b[0]).trim(),label:b[1],guess:!o&&!!b[2]}};
 
@@ -165,6 +167,9 @@ function keyFor(raw){
   if(custom[n])return 'C:'+n;
   if(/^(MYMI|MY24|WCGV|MYTV|MYNETWORKTV|MYNETWORK)/.test(n))return 'MY24';
   if(/^(PRIMEVIDEO|PRIME|AMAZON|AMAZONPRIME|AMZN)/.test(n))return 'PRIME';
+  if(/^(BREWERS|BREWTV|BREW)/.test(n))return 'BREW';
+  if(/^(WILDTV|MNWILD|MINNESOTAWILD)/.test(n))return 'WILD';
+  if(/^(ROYALS|ROYALSTV)/.test(n))return 'ROYALS';
   if(BASE[n])return n;
   const a=ALIAS[n.replace(/\+/g,'')];if(a&&BASE[a])return a;
   return null;
@@ -228,7 +233,7 @@ function card(g,all){
 }
 function render(){
   const data=cache[day];if(!data)return;
-  data.games.forEach(g=>{g.nets.forEach(n=>n.k=keyFor(n.name));g.on=g.nets.filter(n=>n.k).sort((a,b)=>a.local-b.local)});
+  data.games.forEach(g=>{g.nets.forEach(n=>{n.k=keyFor(n.name);if(n.k==='PRIME'&&g.lg.n!=='NFL')n.k=null});g.on=g.nets.filter(n=>n.k).sort((a,b)=>a.local-b.local)});
   const big=g=>g.on.length||g.fav||g.lg.n==='NFL'||g.nets.some(n=>!n.local&&n.stream&&!/ESPN\+|ESPNPLUS/.test(n.name.toUpperCase().replace(/\s/g,'')));
   let gs=data.games.filter(g=>(sport==='all'||g.lg.s===sport)&&(!only||big(g))&&(!q||g.search.includes(q)));
   const ord=(a,b)=>(b.fav-a.fav)||(a.date-b.date)||(b.on.length?1:0)-(a.on.length?1:0);
